@@ -6,6 +6,7 @@ This is a guide on how to run CTFd using the provided `Vagrantfile`.
 2. [Background and Dependencies](#background-and-dependencies)
 3. [Workflows](#workflows)
 4. [Troubleshooting](#troubleshooting)
+5. [Behind the Scenes](#behind-the-scenes)
 
 ## Quick Start
 
@@ -14,7 +15,9 @@ git clone https://github.com/CTFd/CTFd.git
 vagrant up
 ```
 
-Visit <http://localhost:8000> where CTFd will be running. See the [Getting started][gs] page for more information. If you recieve an error when visiting the site please see the [troubleshooting](#troubleshooting) section.
+Visit <http://localhost:8000> where CTFd will be running.
+
+See the [Getting started][gs] page for more information. If you recieve an error when visiting the site please see the [troubleshooting](#troubleshooting) section.
 
 [gs]:https://github.com/CTFd/CTFd/wiki/Getting-Started
 
@@ -36,15 +39,16 @@ In order to use Vagrant you need to install it and a virtualization platform suc
 ### Default configuration
 - default user : `vagrant`, default password: `vagrant`
 - source code (from your host) machine is synchronized into the VM in the `/vagrant` directory.
-- CTFd python depenencies are installed into a [virtualenv][vnev] managed by [virtualenvwrapper][vw] named `ctfd`.
-- [Docker][] is installed so you can develop with [container][].
+- CTFd python dependencies are installed into a [virtualenv][venv] managed by [virtualenvwrapper][vw] named `ctfd`.
+- [Docker][] is installed so you can develop with [containers][].
 - On boot the VM starts a [tmux][] session named `ctfd` running CTFd with gunicorn as described [here][serve].
 - Ports `4000` and `8000` are forwarded from the VM to the host machine.
 
 [venv]:https://virtualenv.pypa.io/en/stable/
 [vw]:https://virtualenvwrapper.readthedocs.io/en/latest/
 [docker]:https://www.docker.com/
-[container]:https://github.com/CTFd/CTFd/wiki/Deployment#docker
+[containers]:https://github.com/CTFd/CTFd/wiki/Deployment#docker
+[tmux]:https://github.com/tmux/tmux/wiki
 [serve]:https://github.com/CTFd/CTFd/wiki/Deployment#gunicorn
 
 ### SSH to the VM
@@ -69,11 +73,20 @@ workon ctfd
 nosetests
 ```
 
-### 
+### Manage the VM
+- stop: `vagrant halt`
+- status: `vagrant status`
+- remove: `vagrant destroy`
+
+### Access Default gunicorn
+```
+vagrant ssh
+tmux attach ctfd
+```
 
 ## Troubleshooting
 
-The site fails to load after `vagrant up`:
+The site fails to load after `vagrant up`, or the tmux session does not exist:
 
 1. Try reloading the vm with `vagrant reload`. This will reboot the vm a attempt to restart the gunicorn server.
 2. Try manually starting the CTFd service.
@@ -82,10 +95,22 @@ The site fails to load after `vagrant up`:
 	workon ctfd
 	python serve.py
 	```
-There are errors durring `vagrant up` (this may happen due to an intermitent network error that results in a failure to download and install a dependency).
+There are errors during `vagrant up` (this may happen due to an intermittent network error that results in a failure to download and install a dependency).
 1. Try rebooting the VM and re-running the installation steps.
 	- `vagrant reload --provision`
 2. Try recreating the VM.
 	```vagrant destroy
 	vagrant up
 	```
+### Behind the Scenes
+This section is intended to provide a better idea of what happens when you run `vagrant up`. All of the settings described here are configured in the `Vagrantfile` or its related scripts.
+
+First vagrant goes out and fetches a "base box". This is a minimal VM image which it will then customize.  This Vagrantfile is based off of a `Debian 8 (Jessie)` machine. This step may take some time because it has to download an entire VM, but fortunately this is a one time step.
+
+Next, the "base box" will automatically be booted in VirtualBox, or whatever your virtualization platform is.
+
+On first boot, and whenever `vagrant up` is called with the `--provision` flag, the machine will the run a number of provisioning steps. These are to install the dependencies necessary for running the CTFd platform.  For the most part these are all contained in `./prepare.sh`. The only custom steps this `Vagrantfile` takes is to install the python dependencies into a virutalenv. This step may also take some time but only the first time.
+
+Finally, the Vagrantfile will launch the CTFd service. It tries to do this in a tmux session as described above. The VM then forwards those ports (4000,8000) to your local machine.
+
+In the end you have a completely contained and reproducible environment to develop on CTFd. You can easily stop, start, or recreate it all without any major modifications to your machine.
